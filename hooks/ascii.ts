@@ -253,31 +253,22 @@ function pads(q: vec2, t: number): vec4 {
   return vec4(color, cover)
 }
 
-// Where the group gathers: a meeting point that drifts slowly over the pond.
-function meet(t: number): vec2 {
-  return vec2(
-    size.x * (0.5 + 0.24 * sin(t * 0.031) + 0.08 * sin(t * 0.083 + 1.0)),
-    size.y * (0.5 + 0.22 * sin(t * 0.027 + 2.0) + 0.07 * sin(t * 0.071)),
-  )
-}
-
-// Where a fish wants to go. Each fish has its own home on a wide ring around
-// the middle of the pond, a quarter turn from the next fish's, and the ring
-// turns once in about thirteen minutes, so in time every fish roams the whole
-// pond. It wanders around its home, and now and then is drawn a little toward
-// the shared meeting point, so they sometimes cross paths without bunching up
-// on one side. The fish steers toward it; it never jumps there.
+// Where a fish wants to go. The conversation covers a column down the middle
+// of the window, so each fish keeps to one of the side margins, two on each
+// side, wandering up and down it. Every ten minutes or so a fish changes sides,
+// crossing under the conversation on the way. The fish steers toward it; it
+// never jumps there.
 function goal(t: number, seed: number, i: number): vec2 {
-  const a = i * (PI * 0.5) + t * 0.008 + 0.4
-  const home = vec2(size.x * (0.5 + 0.32 * cos(a)), size.y * (0.5 + 0.32 * sin(a)))
-  const pull = 0.18 * (0.5 + 0.5 * sin(t * 0.013 + seed))
-  return vec2(
-    mix(home, meet(t), pull) +
-      vec2(
-        size.x * (0.14 * sin(t * 0.09 + seed) + 0.042 * sin(t * 0.23 + seed * 2.3)),
-        size.y * (0.14 * sin(t * 0.11 + seed * 1.7) + 0.042 * sin(t * 0.19 + seed * 0.6)),
-      ),
-  )
+  const column = clamp(size.x * 0.2, 180.0, 380.0) // half the conversation's width
+  const margin = max(size.x * 0.5 - column, 60.0)
+  const phase = i < 0.5 ? 0.6 : i < 1.5 ? 2.4 : i < 2.5 ? 4.0 : 5.2
+  const side = clamp(4.0 * sin(t * 0.0045 * (1.0 + 0.27 * i) + phase), -1.0, 1.0)
+  const roam = (sin(t * 0.09 + seed) + 0.3 * sin(t * 0.23 + seed * 2.3)) / 1.3
+  const x = size.x * 0.5 + side * (column + margin * 0.5) + margin * 0.32 * roam
+  const y =
+    size.y *
+    (0.5 + 0.22 * sin(t * 0.017 + i * 1.57 + seed) + 0.16 * sin(t * 0.11 + seed * 1.7) + 0.05 * sin(t * 0.19 + seed * 0.6))
+  return vec2(x, y)
 }
 
 // An angle brought back to -PI..PI.
