@@ -52,8 +52,10 @@ const N = 4 // fish
 
 const WATER = vec3(0.23, 0.29, 0.5) // caustics, dim blue
 
-// Set by the mod: the count of prompts sent. A new count drops a stone.
-const sent = values({ drops: [0.0, 1023.0] })
+// Set by the mod: the count of prompts sent, wrapping after 7. A new count
+// drops a stone. The app rounds a value to 10 bits of its range, so a small
+// range keeps the eased steps fine enough to notice on the first frame.
+const sent = values({ drops: [0.0, 7.0] })
 
 // Per fish: [wander phase seed, body length in points, kind, pattern seed].
 // Kind 0: Kohaku koi, white with red patches. 1: Showa koi, black with red and
@@ -456,17 +458,17 @@ const pool: Buffer = buffer({ scale: 0.125, filter: 'linear' }, p => {
 // seconds since it. The app eases a changed value toward its new number over
 // a few frames, so waiting for it to arrive would start the ripple late:
 // instead the ripple starts on the first frame the count rises past the one
-// answered. A count that falls (it wraps after 1023) is taken quietly.
+// answered. A count that falls (it wraps after 7) is followed down quietly.
 const splash: Buffer = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p => {
   const last = splash.at(vec2(0.0, 0.0))
   const step = clamp(dt, 0.0, 0.05)
   if (first) {
     return vec4(floor(sent.drops + 0.5), 99.0, 0.0, 1.0)
   }
-  if (sent.drops > last.x + 0.01) {
+  if (sent.drops > last.x + 0.004) {
     return vec4(last.x + 1.0, 0.0, 0.0, 1.0)
   }
-  if (sent.drops < last.x - 1.0) {
+  if (sent.drops < last.x - 0.5) {
     return vec4(floor(sent.drops + 0.5), last.y + step, 0.0, 1.0)
   }
   return vec4(last.x, min(last.y + step, 99.0), 0.0, 1.0)
@@ -510,7 +512,7 @@ export default shader({
       // picked by how light the color is. In open water: the caustics glyph.
       const lum = dot(s.rgb, vec3(0.3, 0.59, 0.11))
       const ring = ripple(c)
-      const density = solid > 0.5 ? clamp(0.3 + lum * 0.75, 0.0, 1.0) : clamp(s.a * 2.0 + ring * 0.3, 0.0, 1.0)
+      const density = solid > 0.5 ? clamp(0.3 + lum * 0.75, 0.0, 1.0) : clamp(s.a * 2.0 + ring * 0.4, 0.0, 1.0)
       const level = floor(density * 9.99)
       const glyph = GLYPHS.at(level)
       const col = int(floor(local.x * 7.0)) - 1
@@ -521,7 +523,7 @@ export default shader({
       const block = local.x > 0.07 && local.x < 0.93 && local.y > 0.07 && local.y < 0.93 ? 1.0 : 0.0
       const blockTone = (bit > 0 ? s.rgb * 0.68 : s.rgb * 0.94) * (1.0 + 0.05 * ring)
       const waterA = bit > 0 ? 0.25 + 0.9 * density : 0.0
-      const tone = solid > 0.5 ? blockTone : vec3(mix(WATER, vec3(0.5, 0.58, 0.82), ring * 0.6))
+      const tone = solid > 0.5 ? blockTone : vec3(mix(WATER, vec3(0.5, 0.58, 0.82), ring * 0.75))
       const alpha = solid > 0.5 ? block * 0.96 : waterA
       return vec4(tone * alpha, alpha)
     }),

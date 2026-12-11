@@ -65,12 +65,12 @@ const LOOK: ThemeSetArgs = {
 }
 
 // How many prompts have been sent, which the shader watches: each new count
-// sends a ripple out from the prompt box. Kept to the shader's range.
+// sends a ripple out from the prompt box. Kept to the shader's range, 0 to 7.
 let drops = 0
 
 export const register: Register = on => {
   on('prompt.submit', ($, e, next) => {
-    drops = (drops + 1) % 1024
+    drops = (drops + 1) % 8
     $.ui.invalidate('ui.render')
     return next(e)
   })
