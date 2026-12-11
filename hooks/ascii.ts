@@ -31,6 +31,7 @@ import {
   shader,
   sin,
   size,
+  smoothstep,
   sqrt,
   table,
   time,
@@ -49,14 +50,15 @@ const N = 4 // fish
 
 const WATER = vec3(0.23, 0.29, 0.5) // caustics, dim blue
 
-// Per fish: [wander phase seed, body length in points, kind, unused].
-// Kind 0: grey with a red gill. 1: pale grey with an orange back. 2: red with
-// grey fins.
+// Per fish: [wander phase seed, body length in points, kind, pattern seed].
+// Kind 0: Kohaku koi, white with red patches. 1: Showa koi, black with red and
+// white. 2: Asagi koi, blue-grey scales with orange flanks. 3: common carp,
+// bronze with a darker back.
 const FISH = table([
-  [0.0, 330.0, 0.0, 0.0],
-  [3.7, 290.0, 1.0, 0.0],
-  [1.9, 250.0, 2.0, 0.0],
-  [5.3, 190.0, 2.0, 0.0],
+  [0.0, 330.0, 0.0, 0.31],
+  [3.7, 290.0, 1.0, 0.77],
+  [1.9, 250.0, 2.0, 0.12],
+  [5.3, 190.0, 3.0, 0.54],
 ])
 
 function ellipse(x: number, y: number, cx: number, cy: number, rx: number, ry: number): number {
@@ -69,17 +71,60 @@ function hex(r: number, g: number, b: number): vec3 {
   return vec3(r / 255.0, g / 255.0, b / 255.0)
 }
 
-// A fish from above, in local units: nose at x = 1, tail tips near x = -1.3, y
-// across the body. Answers its color and coverage (0 outside, 1 inside).
-function fish(x: number, y: number, kind: number): vec4 {
-  const ay = abs(y)
-  const isA = kind < 0.5 ? 1.0 : 0.0
-  const isB = kind > 0.5 && kind < 1.5 ? 1.0 : 0.0
-  const isC = kind > 1.5 ? 1.0 : 0.0
+function hash(p: vec2): number {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
+}
 
-  const body = vec3(hex(167.0, 172.0, 177.0) * isA + hex(200.0, 198.0, 192.0) * isB + hex(210.0, 74.0, 44.0) * isC)
-  const back = vec3(hex(128.0, 135.0, 143.0) * isA + hex(224.0, 88.0, 47.0) * isB + hex(169.0, 53.0, 31.0) * isC)
-  const fin = vec3(hex(127.0, 140.0, 153.0) * isA + hex(164.0, 175.0, 191.0) * isB + hex(163.0, 171.0, 182.0) * isC)
+// Smooth value noise, about 0 to 1: the blotches of a koi's pattern.
+function noise(p: vec2): number {
+  const i = vec2(floor(p))
+  const f = vec2(fract(p))
+  const u = vec2(f * f * (vec2(3.0, 3.0) - f * 2.0))
+  const a = hash(i)
+  const b = hash(vec2(i + vec2(1.0, 0.0)))
+  const c = hash(vec2(i + vec2(0.0, 1.0)))
+  const d = hash(vec2(i + vec2(1.0, 1.0)))
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y)
+}
+
+// The koi colors.
+const SHIRO = hex(239.0, 234.0, 225.0) // white skin
+const HI = hex(212.0, 68.0, 47.0) // red
+const SUMI = hex(59.0, 53.0, 56.0) // black, lifted so it shows on dark water
+const FIN_WHITE = hex(228.0, 224.0, 216.0)
+const ASAGI = hex(125.0, 147.0, 174.0) // blue-grey back
+const ASAGI_NET = hex(94.0, 114.0, 140.0) // the darker edge of each scale
+const ASAGI_HI = hex(216.0, 105.0, 62.0) // orange flanks and fin roots
+const ASAGI_HEAD = hex(196.0, 205.0, 211.0)
+const CARP = hex(147.0, 128.0, 75.0) // bronze
+const CARP_BACK = hex(102.0, 88.0, 58.0)
+const CARP_FIN = hex(139.0, 91.0, 60.0)
+
+// A fish from above, in local units: nose at x = 1, tail tips near x = -1.3, y
+// across the body. The pattern is laid in these units, so it rides with the
+// body as it bends. Answers its color and coverage (0 outside, 1 inside).
+function fish(x: number, y: number, kind: number, seed: number): vec4 {
+  const ay = abs(y)
+  const isKohaku = kind < 0.5
+  const isShowa = kind > 0.5 && kind < 1.5
+  const isAsagi = kind > 1.5 && kind < 2.5
+  const isCarp = kind > 2.5
+
+  // Blotches: two scales of noise, never mirrored, as on a real koi.
+  const n = noise(vec2(x * 2.4 + seed * 17.0, y * 5.0 + seed * 9.0))
+  const m = noise(vec2(x * 4.6 - seed * 11.0, y * 8.0 + seed * 5.0))
+  // Scales: one per cell or so, in rows offset by half a scale.
+  const sx = x * 14.0
+  const sy = y * 14.0 + 0.5 * floor(sx)
+  const scaleEdge = fract(sx) < 0.22 || fract(sy) < 0.22
+
+  let fin = vec3(FIN_WHITE)
+  if (isAsagi) {
+    fin = vec3(mix(ASAGI_HI, hex(199.0, 154.0, 128.0), 0.4))
+  }
+  if (isCarp) {
+    fin = CARP_FIN
+  }
 
   let color = vec3(0.0, 0.0, 0.0)
   let cover = 0.0
@@ -87,6 +132,12 @@ function fish(x: number, y: number, kind: number): vec4 {
   // Pectoral fins, out from behind the head.
   if (ellipse(x, ay, 0.36, 0.22, 0.14, 0.075) < 1.0) {
     color = fin
+    if (isShowa && ay < 0.25) {
+      color = SUMI // the black fin roots of a Showa
+    }
+    if (isAsagi && ay < 0.24) {
+      color = ASAGI_HI
+    }
     cover = 1.0
   }
   // Tail: a forked fan behind a slim stalk.
@@ -103,16 +154,37 @@ function fish(x: number, y: number, kind: number): vec4 {
   const u = (x - 0.15) / 0.85
   const w = max(0.21 * sqrt(max(0.0, 1.0 - u * u)), x > -0.95 && x < -0.4 ? 0.055 : 0.0)
   if (ay < w) {
-    color = body
     cover = 1.0
-    if (ay < 0.075 && x > -0.65 && x < 0.85) {
-      color = back // the darker (or orange) back along the spine
+    if (isKohaku) {
+      // White, with red patches running down the back and one on the head;
+      // the nose and the tail stalk stay white.
+      const red = n + 0.18 * (1.0 - ay / max(w, 0.001)) + 0.12 * (x > 0.5 ? 1.0 : 0.0)
+      color = red > 0.62 && x < 0.88 && x > -0.7 ? HI : SHIRO
     }
-    if (isA > 0.5 && ellipse(x, ay, 0.62, 0.14, 0.09, 0.09) < 1.0) {
-      color = hex(200.0, 69.0, 46.0) // the red gill
+    if (isShowa) {
+      // Black ground, broad red patches, and white breaking through.
+      color = SUMI
+      if (n > 0.5 && x < 0.9) {
+        color = HI
+      }
+      if (m > 0.68 && n < 0.62) {
+        color = SHIRO
+      }
     }
-    if (isC > 0.5 && x > 0.72) {
-      color = vec3(body * 0.9)
+    if (isAsagi) {
+      // A net of blue-grey scales on the back, orange along the flanks, a pale
+      // head.
+      color = scaleEdge ? ASAGI_NET : ASAGI
+      if (ay > w * 0.62) {
+        color = ASAGI_HI
+      }
+      if (x > 0.66) {
+        color = ASAGI_HEAD
+      }
+    }
+    if (isCarp) {
+      // Bronze with a darker back and a soft shimmer of scales.
+      color = vec3(mix(CARP_BACK, CARP, smoothstep(0.03, 0.13, ay)) * (scaleEdge ? 0.92 : 1.0))
     }
     if (ellipse(x, ay, 0.8, 0.105, 0.05, 0.045) < 1.0) {
       color = hex(22.0, 22.0, 28.0) // eyes
@@ -121,8 +193,9 @@ function fish(x: number, y: number, kind: number): vec4 {
   return vec4(color, cover)
 }
 
-// Lily pads drifting slowly on the surface, two of them in flower. Answers
-// color and coverage.
+// Lily pads drifting slowly on the surface, two of them in flower: each pad a
+// slightly different green, one older and yellowing, one with the wine-red rim
+// some water lilies have. Answers color and coverage.
 function pads(q: vec2, t: number): vec4 {
   let color = vec3(0.0, 0.0, 0.0)
   let cover = 0.0
@@ -139,14 +212,19 @@ function pads(q: vec2, t: number): vec4 {
       const a = atan(d.y, d.x) - rot
       const notch = abs(mod(a + PI, 2.0 * PI) - PI) < 0.22
       if (!notch) {
-        const base = k == 1 ? hex(138.0, 127.0, 58.0) : hex(94.0, 138.0, 78.0)
-        const vein = abs(sin(a * 7.0)) < 0.12 && rad > r * 0.25 ? 0.82 : 1.0
-        const rim = rad > r * 0.86 ? 0.86 : 1.0
-        color = vec3(base * vein * rim)
+        const base = k == 0 ? hex(78.0, 123.0, 60.0) : k == 1 ? hex(140.0, 138.0, 67.0) : k == 2 ? hex(95.0, 140.0, 71.0) : hex(63.0, 107.0, 58.0)
+        const mottle = 0.92 + 0.16 * noise(vec2(d.x * 0.05 + kf * 7.0, d.y * 0.05))
+        const vein = abs(sin(a * 7.0)) < 0.12 && rad > r * 0.25 ? 1.12 : 1.0
+        let pad = vec3(base * mottle * vein)
+        if (rad > r * 0.86) {
+          pad = k == 2 ? hex(110.0, 59.0, 63.0) : vec3(pad * 0.8)
+        }
+        color = pad
         cover = 1.0
       }
     }
-    // Flowers on the first and the third pads.
+    // Water lilies on the first and the third pads: a pink one and a white
+    // one, paler at the heart, with a yellow center.
     if (k == 0 || k == 2) {
       const f = vec2(c + vec2(r * 0.18, -r * 0.12))
       const e = vec2(q - f)
@@ -154,11 +232,13 @@ function pads(q: vec2, t: number): vec4 {
       const fa = atan(e.y, e.x) + t * 0.02
       const petal = 34.0 * (0.5 + 0.5 * pow(abs(cos(fa * 3.0)), 0.7))
       if (fr < petal) {
-        color = vec3(mix(hex(246.0, 190.0, 212.0), hex(229.0, 128.0, 168.0), fr / petal))
+        const tip = k == 0 ? hex(226.0, 120.0, 160.0) : hex(232.0, 220.0, 200.0)
+        const heart = k == 0 ? hex(248.0, 214.0, 226.0) : hex(250.0, 248.0, 242.0)
+        color = vec3(mix(heart, tip, fr / petal))
         cover = 1.0
       }
       if (fr < 8.0) {
-        color = hex(242.0, 225.0, 90.0)
+        color = hex(242.0, 205.0, 70.0)
         cover = 1.0
       }
     }
@@ -350,7 +430,7 @@ const pool: Buffer = buffer({ scale: 0.125, filter: 'linear' }, p => {
         prev = cur
       }
       const k = 2.32 / max(acc, 1.0)
-      const f = fish(1.0 - bestS * k, bestV * k, kind)
+      const f = fish(1.0 - bestS * k, bestV * k, kind, row.w)
       if (f.w > 0.5 && pastEnd < 0.5) {
         color = vec3(f.xyz)
         a = 1.0
