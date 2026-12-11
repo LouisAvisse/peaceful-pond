@@ -62,10 +62,10 @@ const sent = values({ drops: [0.0, 7.0] })
 // white. 2: Asagi koi, blue-grey scales with orange flanks. 3: common carp,
 // bronze with a darker back.
 const FISH = table([
-  [0.0, 330.0, 0.0, 0.31],
-  [3.7, 290.0, 1.0, 0.77],
-  [1.9, 250.0, 2.0, 0.12],
-  [5.3, 190.0, 3.0, 0.54],
+  [0.0, 265.0, 0.0, 0.31],
+  [3.7, 232.0, 1.0, 0.77],
+  [1.9, 200.0, 2.0, 0.12],
+  [5.3, 155.0, 3.0, 0.54],
 ])
 
 function ellipse(x: number, y: number, cx: number, cy: number, rx: number, ry: number): number {
@@ -210,7 +210,7 @@ function pads(q: vec2, t: number): vec4 {
     const kf = k * 1.0
     const fx = k == 0 ? 0.13 : k == 1 ? 0.2 : k == 2 ? 0.8 : 0.44
     const fy = k == 0 ? 0.68 : k == 1 ? 0.6 : k == 2 ? 0.24 : 0.1
-    const r = k == 0 ? 96.0 : k == 1 ? 64.0 : k == 2 ? 80.0 : 70.0
+    const r = k == 0 ? 77.0 : k == 1 ? 51.0 : k == 2 ? 64.0 : 56.0
     const c = vec2(size.x * fx + 16.0 * sin(t * 0.011 + kf * 2.1), size.y * fy + 12.0 * sin(t * 0.009 + kf * 1.3))
     const d = vec2(q - c)
     const rad = length(d)
@@ -237,14 +237,14 @@ function pads(q: vec2, t: number): vec4 {
       const e = vec2(q - f)
       const fr = length(e)
       const fa = atan(e.y, e.x) + t * 0.003
-      const petal = 34.0 * (0.5 + 0.5 * pow(abs(cos(fa * 3.0)), 0.7))
+      const petal = 27.0 * (0.5 + 0.5 * pow(abs(cos(fa * 3.0)), 0.7))
       if (fr < petal) {
         const tip = k == 0 ? hex(226.0, 120.0, 160.0) : hex(232.0, 220.0, 200.0)
         const heart = k == 0 ? hex(248.0, 214.0, 226.0) : hex(250.0, 248.0, 242.0)
         color = vec3(mix(heart, tip, fr / petal))
         cover = 1.0
       }
-      if (fr < 8.0) {
+      if (fr < 6.5) {
         color = hex(242.0, 205.0, 70.0)
         cover = 1.0
       }
@@ -288,7 +288,7 @@ function caustics(q: vec2, t: number): number {
 // heading (z) and speed (w). Each one always swims forward, at least 40 points a
 // second, and turns no tighter than its body can bend, so it never stalls,
 // reverses or ties itself in a knot. It steers toward where it wants to go and
-// away from the other fish; now and then one rolls into a wide playful circle.
+// away from the other fish; now and then one leans into a slow, wide playful arc.
 const heads: Buffer = buffer({ size: [N, 1], float: 32, filter: 'nearest' }, p => {
   const i = p.cell.x
   const row = FISH.at(i)
@@ -310,15 +310,15 @@ const heads: Buffer = buffer({ size: [N, 1], float: 32, filter: 'nearest' }, p =
 
   // Keep away from the other fish: from where the head is and from just ahead.
   let push = vec2(0.0, 0.0)
-  const ahead = vec2(here + fwd * 70.0)
+  const ahead = vec2(here + fwd * 56.0)
   for (const o of range(N)) {
     const other = o == int(i) ? 0.0 : 1.0
     for (const k of range(8)) {
       const q = vec2(spine.at(vec2(k * 2.0, o)).xy)
       const r1 = vec2(here - q)
       const r2 = vec2(ahead - q)
-      const f1 = max(0.0, 1.0 - length(r1) / 180.0)
-      const f2 = max(0.0, 1.0 - length(r2) / 180.0)
+      const f1 = max(0.0, 1.0 - length(r1) / 150.0)
+      const f2 = max(0.0, 1.0 - length(r2) / 150.0)
       push = vec2(push + (normalize(r1 + vec2(0.0001, 0.0)) * f1 * f1 + normalize(r2 + vec2(0.0001, 0.0)) * f2 * f2) * other)
     }
   }
@@ -327,8 +327,8 @@ const heads: Buffer = buffer({ size: [N, 1], float: 32, filter: 'nearest' }, p =
   // Turn toward it, no faster than the body allows; sometimes play.
   const diff = wrap(atan(want.y, want.x) - th)
   const play = pow(max(0.0, sin(time * 0.06 + seed * 1.9)), 2.0)
-  let turn = clamp(diff * 1.6, -1.3, 1.3) * (1.0 - play * 0.6) + play * 1.0 * sin(time * 0.11 + seed)
-  const tightest = v / (len * 0.23)
+  let turn = clamp(diff * 1.6, -1.3, 1.3) * (1.0 - play * 0.6) + play * 0.35 * sin(time * 0.11 + seed)
+  const tightest = v / 80.0 // no tighter than an 80-point circle, whatever its size
   turn = clamp(turn, -tightest, tightest)
   th = wrap(th + turn * step)
 
