@@ -453,33 +453,41 @@ const pool: Buffer = buffer({ scale: 0.125, filter: 'linear' }, p => {
 })
 
 // The last splash, kept from frame to frame: x the count it answered, y the
-// seconds since it. A prompt sent shows as a new count; the ripple starts over.
+// seconds since it. The app eases a changed value toward its new number over
+// a few frames, so waiting for it to arrive would start the ripple late:
+// instead the ripple starts on the first frame the count rises past the one
+// answered. A count that falls (it wraps after 1023) is taken quietly.
 const splash: Buffer = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p => {
   const last = splash.at(vec2(0.0, 0.0))
-  const count = floor(sent.drops + 0.5)
   const step = clamp(dt, 0.0, 0.05)
   if (first) {
-    return vec4(count, 99.0, 0.0, 1.0)
+    return vec4(floor(sent.drops + 0.5), 99.0, 0.0, 1.0)
   }
-  return count != last.x ? vec4(count, 0.0, 0.0, 1.0) : vec4(last.x, min(last.y + step, 99.0), 0.0, 1.0)
+  if (sent.drops > last.x + 0.01) {
+    return vec4(last.x + 1.0, 0.0, 0.0, 1.0)
+  }
+  if (sent.drops < last.x - 1.0) {
+    return vec4(floor(sent.drops + 0.5), last.y + step, 0.0, 1.0)
+  }
+  return vec4(last.x, min(last.y + step, 99.0), 0.0, 1.0)
 })
 
-// Three soft rings spreading from the prompt box at the bottom of the window,
-// fading out within a few seconds. About 0 to 1.
+// Three faint rings spreading from the prompt box at the bottom of the window,
+// fading out within three seconds. About 0 to 1.
 function ripple(q: vec2): number {
   const age = splash.at(vec2(0.0, 0.0)).y
-  if (age > 4.0) {
+  if (age > 3.0) {
     return 0.0
   }
   const d = length(q - vec2(size.x * 0.5, 56.0))
-  const fade = 1.0 - smoothstep(0.4, 4.0, age)
+  const fade = 1.0 - smoothstep(0.0, 3.0, age)
   let v = 0.0
   for (const k of range(3)) {
-    const r = age * 190.0 - k * 38.0
-    const band = (d - r) / 7.0
-    v = max(v, r > 0.0 ? exp(-band * band) * (1.0 - k * 0.28) : 0.0)
+    const r = age * 210.0 - k * 34.0
+    const band = (d - r) / 5.0
+    v = max(v, r > 0.0 ? exp(-band * band) * (1.0 - k * 0.3) : 0.0)
   }
-  return v * fade
+  return v * fade * fade
 }
 
 export default shader({
@@ -502,7 +510,7 @@ export default shader({
       // picked by how light the color is. In open water: the caustics glyph.
       const lum = dot(s.rgb, vec3(0.3, 0.59, 0.11))
       const ring = ripple(c)
-      const density = solid > 0.5 ? clamp(0.3 + lum * 0.75, 0.0, 1.0) : clamp(s.a * 2.0 + ring * 0.5, 0.0, 1.0)
+      const density = solid > 0.5 ? clamp(0.3 + lum * 0.75, 0.0, 1.0) : clamp(s.a * 2.0 + ring * 0.3, 0.0, 1.0)
       const level = floor(density * 9.99)
       const glyph = GLYPHS.at(level)
       const col = int(floor(local.x * 7.0)) - 1
@@ -511,9 +519,9 @@ export default shader({
       const bit = inside ? (glyph >> (row * 5 + col)) & 1 : 0
 
       const block = local.x > 0.07 && local.x < 0.93 && local.y > 0.07 && local.y < 0.93 ? 1.0 : 0.0
-      const blockTone = (bit > 0 ? s.rgb * 0.68 : s.rgb * 0.94) * (1.0 + 0.14 * ring)
+      const blockTone = (bit > 0 ? s.rgb * 0.68 : s.rgb * 0.94) * (1.0 + 0.05 * ring)
       const waterA = bit > 0 ? 0.25 + 0.9 * density : 0.0
-      const tone = solid > 0.5 ? blockTone : vec3(mix(WATER, vec3(0.6, 0.68, 0.9), ring))
+      const tone = solid > 0.5 ? blockTone : vec3(mix(WATER, vec3(0.5, 0.58, 0.82), ring * 0.6))
       const alpha = solid > 0.5 ? block * 0.96 : waterA
       return vec4(tone * alpha, alpha)
     }),
