@@ -1,0 +1,13 @@
+{
+  "name": "peaceful-pond",
+  "owner": {
+    "name": "LouisAvisse"
+  },
+  "plugins": [
+    {
+      "name": "peaceful-pond",
+      "source": "./",
+      "description": "A calm block-ASCII fish pond behind your Claude desktop conversations."
+    }
+  ]
+}
