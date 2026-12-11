@@ -1,6 +1,6 @@
 # Peaceful Pond
 
-A theme for the Claude desktop app. Your conversations sit over a dark pond seen from above: koi and carp drawn in character blocks swim, dart and play in it (a Kohaku, a Showa, an Asagi and a common carp), and lily pads with pink and white water lilies drift on the surface. The app keeps its own panels readable over frosted glass.
+A theme for the Claude desktop app. Your conversations sit over a dark pond seen from above: koi and carp drawn in character blocks swim, dart and play in it (a Kohaku, a Showa, an Asagi and a common carp), and lily pads with pink and white water lilies drift on the surface. Each time you send a prompt, a soft ripple spreads out from the prompt box. The app keeps its own panels readable over frosted glass.
 
 It is dark only. On mobile, with Reduce Motion, or with no GPU, it shows the still dark water instead of the animation. The terminal and editor extensions don't draw themes.
 

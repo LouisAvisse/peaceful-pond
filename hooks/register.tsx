@@ -64,7 +64,17 @@ const LOOK: ThemeSetArgs = {
   },
 }
 
+// How many prompts have been sent, which the shader watches: each new count
+// sends a ripple out from the prompt box. Kept to the shader's range.
+let drops = 0
+
 export const register: Register = on => {
+  on('prompt.submit', ($, e, next) => {
+    drops = (drops + 1) % 1024
+    $.ui.invalidate('ui.render')
+    return next(e)
+  })
+
   on('session.start', async ($, e, next) => {
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
 
@@ -100,7 +110,7 @@ export const register: Register = on => {
     const { Shader, Svg } = $.ui.resolve(e)
 
     return (
-      <Shader module="./ascii.ts">
+      <Shader module="./ascii.ts" values={{ drops }}>
         <Svg
           source={SCENE}
           alt="A dark pond seen from above, where fish drawn in character blocks swim under lily pads in flower"
