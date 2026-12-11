@@ -475,21 +475,21 @@ const splash: Buffer = buffer({ size: [1, 1], float: 32, filter: 'nearest' }, p 
 })
 
 // Three faint rings spreading from the prompt box at the bottom of the window,
-// fading out within three seconds. About 0 to 1.
+// fading out within about three seconds. About 0 to 1.
 function ripple(q: vec2): number {
   const age = splash.at(vec2(0.0, 0.0)).y
-  if (age > 3.0) {
+  if (age > 3.2) {
     return 0.0
   }
   const d = length(q - vec2(size.x * 0.5, 56.0))
-  const fade = 1.0 - smoothstep(0.0, 3.0, age)
+  const fade = 1.0 - smoothstep(0.3, 3.2, age)
   let v = 0.0
   for (const k of range(3)) {
     const r = age * 210.0 - k * 34.0
-    const band = (d - r) / 5.0
+    const band = (d - r) / 6.5
     v = max(v, r > 0.0 ? exp(-band * band) * (1.0 - k * 0.3) : 0.0)
   }
-  return v * fade * fade
+  return v * fade
 }
 
 export default shader({
@@ -512,7 +512,7 @@ export default shader({
       // picked by how light the color is. In open water: the caustics glyph.
       const lum = dot(s.rgb, vec3(0.3, 0.59, 0.11))
       const ring = ripple(c)
-      const density = solid > 0.5 ? clamp(0.3 + lum * 0.75, 0.0, 1.0) : clamp(s.a * 2.0 + ring * 0.4, 0.0, 1.0)
+      const density = solid > 0.5 ? clamp(0.3 + lum * 0.75, 0.0, 1.0) : clamp(s.a * 2.0 + ring * 0.48, 0.0, 1.0)
       const level = floor(density * 9.99)
       const glyph = GLYPHS.at(level)
       const col = int(floor(local.x * 7.0)) - 1
@@ -521,9 +521,9 @@ export default shader({
       const bit = inside ? (glyph >> (row * 5 + col)) & 1 : 0
 
       const block = local.x > 0.07 && local.x < 0.93 && local.y > 0.07 && local.y < 0.93 ? 1.0 : 0.0
-      const blockTone = (bit > 0 ? s.rgb * 0.68 : s.rgb * 0.94) * (1.0 + 0.05 * ring)
+      const blockTone = (bit > 0 ? s.rgb * 0.68 : s.rgb * 0.94) * (1.0 + 0.09 * ring)
       const waterA = bit > 0 ? 0.25 + 0.9 * density : 0.0
-      const tone = solid > 0.5 ? blockTone : vec3(mix(WATER, vec3(0.5, 0.58, 0.82), ring * 0.75))
+      const tone = solid > 0.5 ? blockTone : vec3(mix(WATER, vec3(0.5, 0.58, 0.82), ring * 0.9))
       const alpha = solid > 0.5 ? block * 0.96 : waterA
       return vec4(tone * alpha, alpha)
     }),
