@@ -193,7 +193,7 @@ function fish(x: number, y: number, kind: number, seed: number): vec4 {
   return vec4(color, cover)
 }
 
-// Lily pads drifting slowly on the surface, two of them in flower: each pad a
+// Lily pads drifting on the surface so slowly the eye hardly catches it, two of them in flower: each pad a
 // slightly different green, one older and yellowing, one with the wine-red rim
 // some water lilies have. Answers color and coverage.
 function pads(q: vec2, t: number): vec4 {
@@ -204,11 +204,11 @@ function pads(q: vec2, t: number): vec4 {
     const fx = k == 0 ? 0.13 : k == 1 ? 0.2 : k == 2 ? 0.8 : 0.44
     const fy = k == 0 ? 0.68 : k == 1 ? 0.6 : k == 2 ? 0.24 : 0.1
     const r = k == 0 ? 96.0 : k == 1 ? 64.0 : k == 2 ? 80.0 : 70.0
-    const c = vec2(size.x * fx + 24.0 * sin(t * 0.05 + kf * 2.1), size.y * fy + 18.0 * sin(t * 0.043 + kf * 1.3))
+    const c = vec2(size.x * fx + 16.0 * sin(t * 0.011 + kf * 2.1), size.y * fy + 12.0 * sin(t * 0.009 + kf * 1.3))
     const d = vec2(q - c)
     const rad = length(d)
     if (rad < r) {
-      const rot = t * 0.03 * (k == 2 ? -1.0 : 1.0) + kf * 1.7
+      const rot = t * 0.004 * (k == 2 ? -1.0 : 1.0) + kf * 1.7
       const a = atan(d.y, d.x) - rot
       const notch = abs(mod(a + PI, 2.0 * PI) - PI) < 0.22
       if (!notch) {
@@ -229,7 +229,7 @@ function pads(q: vec2, t: number): vec4 {
       const f = vec2(c + vec2(r * 0.18, -r * 0.12))
       const e = vec2(q - f)
       const fr = length(e)
-      const fa = atan(e.y, e.x) + t * 0.02
+      const fa = atan(e.y, e.x) + t * 0.003
       const petal = 34.0 * (0.5 + 0.5 * pow(abs(cos(fa * 3.0)), 0.7))
       if (fr < petal) {
         const tip = k == 0 ? hex(226.0, 120.0, 160.0) : hex(232.0, 220.0, 200.0)
