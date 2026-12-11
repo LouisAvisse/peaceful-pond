@@ -261,14 +261,21 @@ function meet(t: number): vec2 {
   )
 }
 
-// Where a fish wants to go: wide wandering around the meeting point. The fish
-// steers toward it; it never jumps there.
-function goal(t: number, seed: number): vec2 {
+// Where a fish wants to go. Each fish has its own home on a wide ring around
+// the middle of the pond, a quarter turn from the next fish's, and the ring
+// turns once in about thirteen minutes, so in time every fish roams the whole
+// pond. It wanders around its home, and now and then is drawn a little toward
+// the shared meeting point, so they sometimes cross paths without bunching up
+// on one side. The fish steers toward it; it never jumps there.
+function goal(t: number, seed: number, i: number): vec2 {
+  const a = i * (PI * 0.5) + t * 0.008 + 0.4
+  const home = vec2(size.x * (0.5 + 0.32 * cos(a)), size.y * (0.5 + 0.32 * sin(a)))
+  const pull = 0.18 * (0.5 + 0.5 * sin(t * 0.013 + seed))
   return vec2(
-    meet(t) +
+    mix(home, meet(t), pull) +
       vec2(
-        size.x * (0.3 * sin(t * 0.09 + seed) + 0.09 * sin(t * 0.23 + seed * 2.3)),
-        size.y * (0.3 * sin(t * 0.11 + seed * 1.7) + 0.09 * sin(t * 0.19 + seed * 0.6)),
+        size.x * (0.14 * sin(t * 0.09 + seed) + 0.042 * sin(t * 0.23 + seed * 2.3)),
+        size.y * (0.14 * sin(t * 0.11 + seed * 1.7) + 0.042 * sin(t * 0.19 + seed * 0.6)),
       ),
   )
 }
@@ -308,7 +315,7 @@ const heads: Buffer = buffer({ size: [N, 1], float: 32, filter: 'nearest' }, p =
   let v = s.w
   const fwd = vec2(cos(th), sin(th))
   const here = vec2(x, y)
-  const toGoal = vec2(normalize(goal(time, seed) - here + vec2(0.0001, 0.0)))
+  const toGoal = vec2(normalize(goal(time, seed, i) - here + vec2(0.0001, 0.0)))
 
   // Keep away from the other fish: from where the head is and from just ahead.
   let push = vec2(0.0, 0.0)
